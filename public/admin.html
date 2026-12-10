@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard</title>
+  <style>
+    :root { --bg:#0b0f19; --card:#141a2a; --line:#232c44; --text:#e6e9f2; --muted:#8b94ad; --a1:#22d3ee; --a2:#8b5cf6; --red:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Segoe UI',Arial,sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:22px; text-align:center; border-bottom:1px solid var(--line);
+      background:radial-gradient(circle at 50% -50%, rgba(139,92,246,.35), transparent 70%); }
+    header h1 { margin:0; font-size:1.6rem; background:linear-gradient(90deg,var(--a1),var(--a2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    header a { color:var(--muted); font-size:.9rem; }
+    .layout { max-width:1000px; margin:0 auto; padding:20px; display:grid; grid-template-columns:340px 1fr; gap:24px; align-items:start; }
+    @media (max-width:800px) { .layout { grid-template-columns:1fr; } }
+    .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; position:sticky; top:15px; }
+    .box h3 { margin:0 0 12px; color:var(--a1); }
+    input, textarea, select { width:100%; padding:11px; margin:6px 0; background:#0f1424; color:var(--text);
+      border:1px solid var(--line); border-radius:8px; font-family:inherit; font-size:.95rem; }
+    input:focus, textarea:focus, select:focus { outline:none; border-color:var(--a1); }
+    textarea { min-height:90px; resize:vertical; }
+    button { padding:9px 16px; border:none; border-radius:8px; cursor:pointer; font-weight:600; color:white; margin:6px 6px 0 0; }
+    .primary { background:linear-gradient(90deg,var(--a1),var(--a2)); }
+    .ghost { background:#232c44; }
+    .edit { background:#2563eb; }
+    .danger { background:var(--red); }
+    #msg { color:var(--red); margin:10px 0 0; min-height:1em; }
+    h2 { margin:0 0 12px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:12px; }
+    .card b { color:var(--a1); font-size:1.05rem; }
+    .card p { color:var(--muted); margin:6px 0 4px; }
+    .list h2:not(:first-child) { margin-top:28px; }
+  </style>
+</head>
+<body>
+  <header><h1>Admin Dashboard</h1><a href="/" target="_blank">View public site &rarr;</a></header>
+  <div class="layout">
+    <div class="box">
+      <h3 id="formTitle">Add New</h3>
+      <select id="type">
+        <option value="projects">Project</option>
+        <option value="skills">Skill</option>
+      </select>
+      <input id="title" placeholder="Title">
+      <textarea id="description" placeholder="Description"></textarea>
+      <button class="primary" onclick="save()">Save</button>
+      <button class="ghost" onclick="resetForm()">Cancel</button>
+      <p id="msg"></p>
+    </div>
+    <div class="list">
+      <h2>Projects</h2>
+      <div id="projects"></div>
+      <h2>Skills</h2>
+      <div id="skills"></div>
+    </div>
+  </div>
+  <script>
+    let editId = null;
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function load(name) {
+      const res = await fetch("/api/" + name);
+      const data = await res.json();
+      document.getElementById(name).innerHTML = data.length ? data.map(i => `
+        <div class="card">
+          <b>${esc(i.title)}</b><p>${esc(i.description)}</p>
+          <button class="edit" onclick="edit('${name}', ${i.id}, '${encodeURIComponent(i.title)}', '${encodeURIComponent(i.description)}')">Edit</button>
+          <button class="danger" onclick="del('${name}', ${i.id})">Delete</button>
+        </div>`).join("") : '<p style="color:var(--muted)">Nothing here yet.</p>';
+    }
+
+    function loadAll() { load("projects"); load("skills"); }
+
+    async function save() {
+      const type = document.getElementById("type").value;
+      const title = document.getElementById("title").value.trim();
+      const description = document.getElementById("description").value.trim();
+      const url = editId ? `/api/${type}/${editId}` : `/api/${type}`;
+      const res = await fetch(url, {
+        method: editId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description })
+      });
+      const data = await res.json();
+      if (!res.ok) { document.getElementById("msg").textContent = data.error; return; }
+      resetForm();
+      loadAll();
+    }
+
+    function edit(type, id, title, description) {
+      editId = id;
+      document.getElementById("type").value = type;
+      document.getElementById("type").disabled = true;
+      document.getElementById("title").value = decodeURIComponent(title);
+      document.getElementById("description").value = decodeURIComponent(description);
+      document.getElementById("formTitle").textContent = "Edit Item";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function del(type, id) {
+      await fetch(`/api/${type}/${id}`, { method: "DELETE" });
+      loadAll();
+    }
+
+    function resetForm() {
+      editId = null;
+      document.getElementById("type").disabled = false;
+      document.getElementById("title").value = "";
+      document.getElementById("description").value = "";
+      document.getElementById("msg").textContent = "";
+      document.getElementById("formTitle").textContent = "Add New";
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
