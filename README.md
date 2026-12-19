@@ -29,6 +29,7 @@ Data is exchanged as JSON. Empty title or description returns a 400 error.
 2. `node server.js`
 3. Public site: http://localhost:3000
 4. Admin: http://localhost:3000/admin.html
+5. ##project link
 [click here to visit my project](https://portfolio-app-bfz6.onrender.com)
 ## Known Limitations
 - Data is stored in memory and resets when the server restarts.
